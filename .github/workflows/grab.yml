@@ -43,8 +43,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
-
+          
       # ubuntu-latest 已自带 jq 和 ssh-keygen，只需装 oci-cli
       - name: 安装 OCI CLI
         run: pip install --quiet oci-cli
