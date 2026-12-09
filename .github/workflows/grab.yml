@@ -71,4 +71,16 @@ jobs:
           MAX_ATTEMPTS: '3'
           SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
         run: |
-          bash grab-a1.sh
+          bash grab-a1.sh > /tmp/grab.log 2>&1 || RC=$?
+          cat /tmp/grab.log
+          if grep -q "抢到了" /tmp/grab.log; then
+            {
+              echo "## 抢到了"
+              echo '```'
+              grep -E "抢到了|公网 IP|SSH" /tmp/grab.log
+              echo '```'
+              echo "请到 OCI 控制台确认实例，并在 Actions 页面禁用本 workflow。"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit ${RC:-0}
+
