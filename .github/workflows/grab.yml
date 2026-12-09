@@ -1,0 +1,75 @@
+# Oracle Cloud Always Free ARM 自动抢机 —— GitHub Actions 长期无人值守方案
+#
+# 建仓库时请选 Public（公开仓库）：GitHub 对公开仓库的 Actions 分钟数不计费，
+# 每 20 分钟跑一次可以无限跑。仓库里只有通用脚本，所有账号凭据都放在加密的
+# Secrets 里，不会出现在代码或日志中。若必须用 Private 仓库，免费额度只有
+# 2000 分钟/月，请把 cron 改成 '0 * * * *'（每小时一次）以免月底停跑。
+#
+# 仓库结构：
+#   grab-a1.sh                     <- 仓库根目录
+#   .github/workflows/grab.yml     <- 本文件
+#
+# Settings > Secrets and variables > Actions > New repository secret，加 6 个：
+#   OCI_CLI_USER         = user OCID             (ocid1.user.oc1..xxx)
+#   OCI_CLI_FINGERPRINT  = API 密钥指纹          (xx:xx:xx:...)
+#   OCI_CLI_TENANCY      = tenancy OCID          (ocid1.tenancy.oc1..xxx)
+#   OCI_CLI_REGION       = ap-osaka-1
+#   OCI_CLI_KEY_CONTENT  = 下载的 API 私钥 .pem 全文（含 BEGIN/END 行）
+#   SSH_PUBKEY           = 你本机生成的 RSA 公钥，一整行 (ssh-rsa AAAA...)
+#
+# 配好后到 Actions 页点 "Run workflow" 手动跑一次验证。
+# 抢到之后记得在 Actions 页面把这个 workflow 禁用，避免空跑。
+name: grab-a1
+
+on:
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: grab-a1
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  grab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      # ubuntu-latest 已自带 jq 和 ssh-keygen，只需装 oci-cli
+      - name: 安装 OCI CLI
+        run: pip install --quiet oci-cli
+
+      - name: 写入 OCI 凭据
+        env:
+          KEY: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$KEY" > ~/.oci/key.pem
+          chmod 600 ~/.oci/key.pem
+          {
+            echo '[DEFAULT]'
+            echo "user=${{ secrets.OCI_CLI_USER }}"
+            echo "fingerprint=${{ secrets.OCI_CLI_FINGERPRINT }}"
+            echo "tenancy=${{ secrets.OCI_CLI_TENANCY }}"
+            echo "region=${{ secrets.OCI_CLI_REGION }}"
+            echo "key_file=$HOME/.oci/key.pem"
+          } > ~/.oci/config
+          chmod 600 ~/.oci/config
+
+      - name: 抢机
+        env:
+          SLEEP_SEC: '30'
+          MAX_ATTEMPTS: '4'
+          SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
+        run: |
+          bash grab-a1.sh
