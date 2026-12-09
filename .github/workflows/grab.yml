@@ -36,7 +36,7 @@ permissions:
 jobs:
   grab:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -68,7 +68,7 @@ jobs:
       - name: 抢机
         env:
           SLEEP_SEC: '30'
-          MAX_ATTEMPTS: '4'
+          MAX_ATTEMPTS: '3'
           SSH_PUBKEY: ${{ secrets.SSH_PUBKEY }}
         run: |
           bash grab-a1.sh
