@@ -81,6 +81,7 @@ jobs:
               echo '```'
               echo "请到 OCI 控制台确认实例，并在 Actions 页面禁用本 workflow。"
             } >> "$GITHUB_STEP_SUMMARY"
+            exit 1 
           fi
           exit ${RC:-0}
 
